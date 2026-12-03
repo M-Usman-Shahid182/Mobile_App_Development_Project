@@ -25,6 +25,10 @@ A food delivery app for Lahore, built with Flutter. One app serves three kinds o
 - Add, remove and toggle riders, or seed three sample riders for testing
 - View the latest 100 orders across the platform
 
+## Design
+
+The UI was designed in Figma: [QuickBite Food App — Figma screens](https://www.figma.com/design/syMgkH45OZA7B29eOMPzx8/QuickBite_Food_App?node-id=0-1)
+
 ## Order flow
 
 ```

@@ -9,7 +9,7 @@ A food delivery app for Lahore, built with Flutter. One app serves three kinds o
 - Search across every restaurant's menu
 - Cart limited to one restaurant at a time, with a prompt before switching
 - Pick a delivery location on a map (OpenStreetMap)
-- Checkout with Cash on Delivery or EasyPaisa / JazzCash
+- Checkout with Cash on Delivery
 - Live order tracking: status timeline, rider details and a delivery map
 - A pickup PIN to share with the assigned rider
 

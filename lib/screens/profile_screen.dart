@@ -84,9 +84,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onTap: () => _pickAddress(p),
                   ),
                   _tile(
-                    icon: Icons.account_balance_wallet_outlined,
-                    title: 'Payment Methods',
-                    subtitle: 'Cash on Delivery, EasyPaisa connected',
+                    icon: Icons.payments_outlined,
+                    title: 'Payment Method',
+                    subtitle: 'Cash on Delivery',
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

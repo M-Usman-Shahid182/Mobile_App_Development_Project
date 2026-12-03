@@ -23,13 +23,11 @@ class _CartScreenState extends State<CartScreen> {
   // Streams are created once; creating them in build() re-subscribes on every rebuild.
   late final _profileStream = _profileService.watchProfile();
   final _orderService = OrderService();
-  int _payment = 0; // 0 = COD, 1 = EasyPaisa / JazzCash
   bool _placing = false;
 
-  static const _methodNames = ['Cash on Delivery (COD)', 'EasyPaisa / JazzCash'];
-  static const _methodTags = ['COD', 'EasyPaisa'];
-  static const _methodSubtitles = ['Pay in PKR at your doorstep', 'Instant mobile wallet checkout'];
-  static const _methodIcons = [Icons.payments_outlined, Icons.account_balance_wallet_outlined];
+  // Cash on Delivery is the only payment method.
+  static const _methodName = 'Cash on Delivery (COD)';
+  static const _methodTag = 'COD';
 
   Future<void> _changeAddress(UserProfileData profile) async {
     final res = await Navigator.of(context).push<MapPickResult>(
@@ -349,43 +347,31 @@ class _CartScreenState extends State<CartScreen> {
             const Text('Payment Method',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
-            for (var i = 0; i < _methodNames.length; i++) _paymentTile(i),
-          ],
-        ),
-      );
-
-  Widget _paymentTile(int i) {
-    final selected = _payment == i;
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: () => setState(() => _payment = i),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-            color: selected ? const Color(0xFFF1ECFA) : Colors.transparent,
-            borderRadius: BorderRadius.circular(10)),
-        child: Row(
-          children: [
-            Icon(_methodIcons[i], color: AppColors.green),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                  color: const Color(0xFFF1ECFA), borderRadius: BorderRadius.circular(10)),
+              child: const Row(
                 children: [
-                  Text(_methodNames[i], style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Text(_methodSubtitles[i],
-                      style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                  Icon(Icons.payments_outlined, color: AppColors.green),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_methodName, style: TextStyle(fontWeight: FontWeight.w600)),
+                        Text('Pay in PKR at your doorstep',
+                            style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.check_circle, color: AppColors.primary),
                 ],
               ),
             ),
-            Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                color: selected ? AppColors.primary : AppColors.textMuted),
           ],
         ),
-      ),
-    );
-  }
+      );
 
   // ---------- bill ----------
   Widget _billCard(CartService cart) => Container(
@@ -509,8 +495,8 @@ class _CartScreenState extends State<CartScreen> {
     try {
       final profile = await _profileService.getProfile();
       final total = cart.total;
-      final method = _methodNames[_payment];
-      final tag = _methodTags[_payment];
+      const method = _methodName;
+      const tag = _methodTag;
       final code = await _orderService.placeOrder(
         restaurantId: cart.restaurantId ?? '',
         restaurantName: cart.restaurantName ?? 'QuickBite Partner',

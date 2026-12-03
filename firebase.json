@@ -1,0 +1,24 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "quickbite-app-c7e27",
+          "appId": "1:411905229007:android:184ce4a87f0d71301b77ba",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "quickbite-app-c7e27",
+          "configurations": {
+            "android": "1:411905229007:android:184ce4a87f0d71301b77ba"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

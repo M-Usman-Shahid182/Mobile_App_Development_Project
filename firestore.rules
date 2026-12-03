@@ -1,0 +1,147 @@
+rules_version = '2';
+
+// QuickBite Firestore rules.
+// Roles live in users/{uid}.role: 'customer' | 'restaurant' | 'admin'.
+// Restaurant staff are linked to their restaurant through users/{uid}.restaurantId.
+// Deploy with:  firebase deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(role) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && me().get('role', '') == role;
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    function myRestaurantId() {
+      return me().get('restaurantId', '');
+    }
+
+    // True if the signed-in user is staff of restaurant [rid].
+    function isStaffOf(rid) {
+      return hasRole('restaurant') && myRestaurantId() == rid;
+    }
+
+    function changedOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    function orderPath(orderId) {
+      return /databases/$(database)/documents/orders/$(orderId);
+    }
+
+    // ---------- users ----------
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+
+      // Self sign-up can only ever create a customer.
+      allow create: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.get('role', 'customer') == 'customer'
+            && !('restaurantId' in request.resource.data));
+
+      // Users may edit their own profile, but never their role or restaurant link.
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && !request.resource.data.diff(resource.data).affectedKeys()
+                 .hasAny(['role', 'restaurantId']));
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------- restaurants & menus ----------
+    match /restaurants/{rid} {
+      allow read: if signedIn();
+      allow create, delete: if isAdmin();
+      // Owners may edit their details but not activate/deactivate or re-assign themselves.
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid
+            && !request.resource.data.diff(resource.data).affectedKeys()
+                 .hasAny(['isActive', 'ownerUid']));
+
+      match /menu/{itemId} {
+        allow read: if signedIn();
+        allow write: if isAdmin() || isStaffOf(rid);
+      }
+    }
+
+    // ---------- riders ----------
+    // Riders have no login; admins manage them, kitchens assign/free them,
+    // and a customer frees the rider of their own order on delivery.
+    match /riders/{riderId} {
+      allow read: if isAdmin() || hasRole('restaurant');
+      allow create, delete: if isAdmin();
+
+      allow update: if isAdmin()
+        // Kitchen assigns this rider to one of its own orders (same transaction).
+        || (hasRole('restaurant')
+            && changedOnly(['available', 'currentOrderId'])
+            && request.resource.data.available == false
+            && request.resource.data.currentOrderId is string
+            && getAfter(orderPath(request.resource.data.currentOrderId)).data.restaurantId
+                 == myRestaurantId()
+            && getAfter(orderPath(request.resource.data.currentOrderId)).data.riderId
+                 == riderId)
+        // Kitchen frees the rider when it rejects that rider's order.
+        || (hasRole('restaurant')
+            && changedOnly(['available', 'currentOrderId'])
+            && request.resource.data.available == true
+            && !('currentOrderId' in request.resource.data)
+            && 'currentOrderId' in resource.data
+            && get(orderPath(resource.data.currentOrderId)).data.restaurantId
+                 == myRestaurantId()
+            && getAfter(orderPath(resource.data.currentOrderId)).data.status == 'rejected')
+        // Customer frees the rider when confirming delivery of their own order.
+        || (signedIn()
+            && changedOnly(['available', 'currentOrderId'])
+            && request.resource.data.available == true
+            && !('currentOrderId' in request.resource.data)
+            && 'currentOrderId' in resource.data
+            && get(orderPath(resource.data.currentOrderId)).data.customerId
+                 == request.auth.uid
+            && getAfter(orderPath(resource.data.currentOrderId)).data.status == 'delivered');
+    }
+
+    // ---------- orders ----------
+    match /orders/{orderId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.customerId == request.auth.uid)
+        || isStaffOf(resource.data.restaurantId);
+
+      // Customers place new orders for themselves, unassigned.
+      allow create: if signedIn()
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == 'placed'
+        && !('riderId' in request.resource.data);
+
+      allow update: if isAdmin()
+        // Kitchen moves its own orders through the pipeline and assigns riders.
+        || (isStaffOf(resource.data.restaurantId)
+            && request.resource.data.status in ['preparing', 'ready', 'on_the_way', 'rejected']
+            && changedOnly(['status', 'acceptedAt', 'readyAt', 'pickedUpAt', 'prepMinutes',
+                            'riderId', 'riderName', 'riderPhone', 'riderVehicle',
+                            'riderPlate', 'riderRating', 'riderStatus']))
+        // Customer confirms delivery once the order is on the way.
+        || (signedIn()
+            && resource.data.customerId == request.auth.uid
+            && resource.data.status == 'on_the_way'
+            && request.resource.data.status == 'delivered'
+            && changedOnly(['status', 'deliveredAt', 'riderStatus']));
+
+      allow delete: if isAdmin();
+    }
+  }
+}
